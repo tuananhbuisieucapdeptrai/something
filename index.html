@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photo Location Extractor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f8f9ff;
+        }
+        
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+        
+        .upload-area.dragging {
+            border-color: #764ba2;
+            background: #e8ebff;
+            transform: scale(1.02);
+        }
+        
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        .upload-text {
+            color: #667eea;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        
+        .upload-hint {
+            color: #999;
+            font-size: 13px;
+        }
+        
+        .results {
+            margin-top: 30px;
+            display: none;
+        }
+        
+        .result-card {
+            background: #f8f9ff;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+        
+        .result-title {
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .result-value {
+            color: #333;
+            font-size: 16px;
+            word-break: break-all;
+        }
+        
+        .map-link {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            text-decoration: none;
+            margin-top: 15px;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+        
+        .map-link:hover {
+            background: #764ba2;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .error {
+            background: #fee;
+            border: 2px solid #fcc;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .success {
+            background: #efe;
+            border: 2px solid #cfc;
+            color: #3c3;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .preview-image {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            margin-top: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .privacy-notice {
+            background: #fff9e6;
+            border-left: 4px solid #ffd700;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 5px;
+            font-size: 13px;
+            color: #666;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+        }
+        
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📍 Photo Location Extractor</h1>
+        <p class="subtitle">Extract GPS coordinates from your photos - 100% private & browser-based</p>
+        
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📸</div>
+            <div class="upload-text">Click to upload or drag & drop</div>
+            <div class="upload-hint">Your photo never leaves your device</div>
+            <input type="file" id="fileInput" accept="image/*">
+        </div>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="margin-top: 10px; color: #666;">Extracting location data...</p>
+        </div>
+        
+        <div class="error" id="error"></div>
+        <div class="success" id="success"></div>
+        
+        <div class="results" id="results">
+            <div class="result-card">
+                <div class="result-title">📷 Image Preview</div>
+                <img id="preview" class="preview-image" alt="Preview">
+            </div>
+            
+            <div class="result-card" id="coordsCard" style="display: none;">
+                <div class="result-title">🌍 GPS Coordinates</div>
+                <div class="result-value" id="coordinates"></div>
+                <a href="#" id="mapLink" class="map-link" target="_blank">📍 Open in Google Maps</a>
+            </div>
+            
+            <div class="result-card" id="dateCard" style="display: none;">
+                <div class="result-title">📅 Date Taken</div>
+                <div class="result-value" id="dateTaken"></div>
+            </div>
+            
+            <div class="result-card" id="deviceCard" style="display: none;">
+                <div class="result-title">📱 Device Info</div>
+                <div class="result-value" id="deviceInfo"></div>
+            </div>
+        </div>
+        
+        <div class="privacy-notice">
+            <strong>🔒 Privacy First:</strong> All processing happens in your browser. No data is uploaded to any server. Your photos stay completely private.
+        </div>
+    </div>
+
+    <!-- Using exifr library from CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/exifr/dist/lite.umd.js"></script>
+    
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const results = document.getElementById('results');
+        const preview = document.getElementById('preview');
+        const coordinates = document.getElementById('coordinates');
+        const mapLink = document.getElementById('mapLink');
+        const dateTaken = document.getElementById('dateTaken');
+        const deviceInfo = document.getElementById('deviceInfo');
+        const errorDiv = document.getElementById('error');
+        const successDiv = document.getElementById('success');
+        const loading = document.getElementById('loading');
+        const coordsCard = document.getElementById('coordsCard');
+        const dateCard = document.getElementById('dateCard');
+        const deviceCard = document.getElementById('deviceCard');
+
+        // Click to upload
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        // Drag and drop handlers
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragging');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragging');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragging');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        async function handleFile(file) {
+            // Reset UI
+            errorDiv.style.display = 'none';
+            successDiv.style.display = 'none';
+            results.style.display = 'none';
+            loading.style.display = 'block';
+            coordsCard.style.display = 'none';
+            dateCard.style.display = 'none';
+            deviceCard.style.display = 'none';
+
+            // Check if it's an image
+            if (!file.type.startsWith('image/')) {
+                showError('Please upload an image file');
+                loading.style.display = 'none';
+                return;
+            }
+
+            // Show preview
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                preview.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+
+            try {
+                // Extract EXIF data
+                const exifData = await exifr.parse(file, {
+                    gps: true,
+                    tiff: true,
+                    exif: true,
+                    xmp: true,
+                    icc: true,
+                    iptc: true,
+                    jfif: true
+                });
+
+                loading.style.display = 'none';
+                results.style.display = 'block';
+
+                if (!exifData) {
+                    showError('No EXIF data found in this image. The photo may have been edited or shared through an app that removes metadata.');
+                    return;
+                }
+
+                let hasData = false;
+
+                // GPS Coordinates
+                if (exifData.latitude && exifData.longitude) {
+                    const lat = exifData.latitude.toFixed(6);
+                    const lon = exifData.longitude.toFixed(6);
+                    
+                    coordinates.textContent = `${lat}, ${lon}`;
+                    mapLink.href = `https://www.google.com/maps?q=${lat},${lon}`;
+                    coordsCard.style.display = 'block';
+                    hasData = true;
+                    
+                    showSuccess('✅ Location data found!');
+                } else {
+                    showError('⚠️ No GPS coordinates found in this image. The location data may have been removed.');
+                }
+
+                // Date taken
+                if (exifData.DateTimeOriginal || exifData.DateTime) {
+                    const date = exifData.DateTimeOriginal || exifData.DateTime;
+                    dateTaken.textContent = date;
+                    dateCard.style.display = 'block';
+                    hasData = true;
+                }
+
+                // Device info
+                const deviceParts = [];
+                if (exifData.Make) deviceParts.push(exifData.Make);
+                if (exifData.Model) deviceParts.push(exifData.Model);
+                
+                if (deviceParts.length > 0) {
+                    deviceInfo.textContent = deviceParts.join(' ');
+                    deviceCard.style.display = 'block';
+                    hasData = true;
+                }
+
+                if (!hasData) {
+                    showError('This image contains EXIF data, but no useful location or metadata was found.');
+                }
+
+            } catch (error) {
+                loading.style.display = 'none';
+                showError('Error reading image data: ' + error.message);
+                console.error(error);
+            }
+        }
+
+        function showError(message) {
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            successDiv.style.display = 'none';
+        }
+
+        function showSuccess(message) {
+            successDiv.textContent = message;
+            successDiv.style.display = 'block';
+            errorDiv.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
